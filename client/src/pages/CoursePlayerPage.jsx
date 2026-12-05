@@ -23,6 +23,7 @@ export default function CoursePlayerPage() {
   const [isPlaying, setIsPlaying] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [videoError, setVideoError] = useState('')
   const videoRef = useRef(null)
 
   const load = async () => {
@@ -31,10 +32,22 @@ export default function CoursePlayerPage() {
         courseService.get(courseId),
         learningService.getProgress(courseId),
       ])
-      setCourse(c.data.course)
-      setProgress(p.data.progress)
-      const first = c.data.course.modules[0]?.lessons[0]
+      const coursePayload = c.data?.data ?? c.data
+      const progressPayload = p.data?.data ?? p.data
+      const loadedCourse = coursePayload?.course
+      const loadedProgress = progressPayload?.progress
+
+      if (!loadedCourse) {
+        throw new Error('Course information was not returned by the server.')
+      }
+
+      setCourse(loadedCourse)
+      setProgress(loadedProgress ?? null)
+
+      const first = loadedCourse.modules?.[0]?.lessons?.[0]
       setActiveLesson(first || null)
+      setActiveModuleIndex(0)
+      setVideoError('')
     } catch (err) {
       setError(err.response?.data?.message || 'Unable to load course')
     } finally {
@@ -59,6 +72,7 @@ export default function CoursePlayerPage() {
     setActiveLesson(lesson)
     setActiveModuleIndex(moduleIndex)
     setIsPlaying(false)
+    setVideoError('')
     if (videoRef.current) videoRef.current.pause()
   }
 
@@ -67,7 +81,7 @@ export default function CoursePlayerPage() {
     try {
       await learningService.markLessonComplete(courseId, activeLesson._id)
       const p = await learningService.getProgress(courseId)
-      setProgress(p.data.progress)
+      setProgress(p.data?.data?.progress ?? p.data?.progress ?? null)
       setActiveLesson((prev) => {
         const next = flatLessons[currentIndex + 1]
         return next || prev
@@ -153,7 +167,7 @@ export default function CoursePlayerPage() {
             <div>
               <h3 className="font-bold text-gray-900">{activeLesson?.title}</h3>
               <p className="text-xs text-gray-500">
-                {activeLesson?.moduleTitle} • {activeLesson?.duration} min
+                {activeLesson?.moduleTitle} â€¢ {activeLesson?.duration} min
               </p>
             </div>
             <button onClick={handleNext} disabled={currentIndex >= flatLessons.length - 1} className="p-2 rounded-lg text-gray-600 hover:bg-gray-100 disabled:opacity-50">
@@ -162,9 +176,9 @@ export default function CoursePlayerPage() {
           </div>
           <div className="flex items-center gap-2">
             <span className="text-xs font-medium text-gray-700">{pct}% complete</span>
-            <button onClick={handleComplete} disabled={isCompleted} className="px-3 py-1.5 rounded text-sm font-medium transition-colors ${
+            <button onClick={handleComplete} disabled={isCompleted} className={`px-3 py-1.5 rounded text-sm font-medium transition-colors ${
               isCompleted ? 'bg-gray-100 text-gray-400 cursor-not-allowed' : 'bg-indigo-600 text-white hover:bg-indigo-700'
-            }">
+            }`}>
               {isCompleted ? 'Completed' : 'Mark Complete'}
             </button>
           </div>
@@ -180,7 +194,7 @@ export default function CoursePlayerPage() {
               autoPlay
               onPlay={() => setIsPlaying(true)}
               onPause={() => setIsPlaying(false)}
-              onError={() => setError('Video unavailable')}
+              onError={() => setVideoError('Video unavailable')}
             />
             {!activeLesson?.videoUrl && (
               <div className="absolute inset-0 flex flex-col items-center justify-center bg-gray-800 text-gray-300">
@@ -189,9 +203,9 @@ export default function CoursePlayerPage() {
                 <p className="text-xs mt-1">Configure a lesson videoUrl to play content.</p>
               </div>
             )}
-            {error && (
+            {videoError && (
               <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/80 text-white z-10">
-                <p className="text-sm">{error}</p>
+                <p className="text-sm">{videoError}</p>
               </div>
             )}
           </div>
