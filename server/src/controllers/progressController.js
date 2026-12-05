@@ -34,7 +34,11 @@ export const markLessonComplete = asyncHandler(async (req, res) => {
     })
   }
 
-  if (progress.completedLessonIds.includes(lessonId)) {
+  const alreadyCompleted = progress.completedLessonIds.some(
+    (completedId) => completedId.toString() === lessonId
+  )
+
+  if (alreadyCompleted) {
     throw new AppError('Lesson already completed', 400)
   }
 
