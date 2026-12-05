@@ -1,4 +1,4 @@
-import Progress from '../models/Progress.js'
+﻿import Progress from '../models/Progress.js'
 import Course from '../models/Course.js'
 import Enrollment from '../models/Enrollment.js'
 
@@ -24,6 +24,9 @@ export const calculateProgress = async (userId, courseId) => {
     courseId,
     totalLessons,
     completedLessons: completedCount,
+    completedLessonIds: progress
+      ? progress.completedLessonIds.map((id) => id.toString())
+      : [],
     progressPercentage: percentage,
     totalWatchedSeconds: progress ? progress.totalWatchedSeconds : 0,
     lastAccessedLessonId: progress ? progress.lastAccessedLessonId : null,
@@ -36,23 +39,30 @@ export const getOverview = async (userId) => {
 
   let totalWatchedSeconds = 0
   let completedLessons = 0
+  let totalLessonsAll = 0
   let completedCourses = 0
   let inProgressCourses = 0
 
   for (const enrollment of enrollments) {
     const course = await Course.findById(enrollment.courseId).lean()
     if (!course) continue
-    const totalLessons = course.modules.reduce((sum, m) => sum + m.lessons.length, 0)
-    const progress = progresses.find((p) => p.courseId.toString() === enrollment.courseId.toString())
+
+    const totalLessons = course.modules.reduce(
+      (sum, module) => sum + module.lessons.length,
+      0
+    )
+
+    const progress = progresses.find(
+      (item) => item.courseId.toString() === enrollment.courseId.toString()
+    )
+
     const completed = progress ? progress.completedLessonIds.length : 0
+
+    totalLessonsAll += totalLessons
     completedLessons += completed
     totalWatchedSeconds += progress ? progress.totalWatchedSeconds : 0
 
-    if (enrollment.status === 'completed') {
-      completedCourses++
-    } else if (totalLessons > 0 && completed > 0 && completed < totalLessons) {
-      inProgressCourses++
-    } else if (totalLessons > 0 && completed === totalLessons) {
+    if (enrollment.status === 'completed' || (totalLessons > 0 && completed >= totalLessons)) {
       completedCourses++
     } else {
       inProgressCourses++
@@ -64,7 +74,12 @@ export const getOverview = async (userId) => {
     completedCourses,
     inProgressCourses,
     completedLessons,
+    totalLessons: totalLessonsAll,
+    overallProgressPercentage: totalLessonsAll > 0
+      ? Math.round((completedLessons / totalLessonsAll) * 100)
+      : 0,
     totalWatchedSeconds,
     totalLearningHours: Math.round((totalWatchedSeconds / 3600) * 100) / 100,
   }
 }
+
