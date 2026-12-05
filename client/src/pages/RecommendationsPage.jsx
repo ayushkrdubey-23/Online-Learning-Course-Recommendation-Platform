@@ -1,11 +1,8 @@
-import { useEffect, useState } from 'react'
+﻿import { useCallback, useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { recommendationService } from '../services/recommendationService.js'
-import { courseService } from '../services/courseService.js'
 import { Loader } from '../components/common/Loader.jsx'
-import { EmptyState } from '../components/common/EmptyState.jsx'
 import { RecommendationSection } from '../components/recommendations/RecommendationSection.jsx'
-import { Button } from '../components/common/Button.jsx'
 
 export default function RecommendationsPage() {
   const { courseId } = useParams()
@@ -13,27 +10,44 @@ export default function RecommendationsPage() {
   const [because, setBecause] = useState(null)
   const [skillGap, setSkillGap] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
 
-  const load = async () => {
+  const load = useCallback(async () => {
     try {
-      const [h, b, s] = await Promise.all([
-        recommendationService.home(),
-        courseId ? recommendationService.becauseYouWatched(courseId) : null,
-        recommendationService.skillGap(),
-      ])
-      setHome(h.data.sections || {})
-      setBecause(b ? b.data : { recommendations: [] })
-      setSkillGap(s.data)
+      setError('')
+
+      const [homeResponse, becauseResponse, skillGapResponse] =
+        await Promise.all([
+          recommendationService.home(),
+          courseId
+            ? recommendationService.becauseYouWatched(courseId)
+            : Promise.resolve(null),
+          recommendationService.skillGap(),
+        ])
+
+      const homePayload = homeResponse.data?.data ?? homeResponse.data
+      const becausePayload = becauseResponse
+        ? (becauseResponse.data?.data ?? becauseResponse.data)
+        : { recommendations: [] }
+      const skillGapPayload =
+        skillGapResponse.data?.data ?? skillGapResponse.data
+
+      setHome(homePayload?.sections ?? {})
+      setBecause(becausePayload ?? { recommendations: [] })
+      setSkillGap(skillGapPayload ?? { recommendations: [] })
     } catch (err) {
-      console.error(err)
+      console.error('Failed to load recommendations:', err)
+      setError(
+        err.response?.data?.message || 'Unable to load recommendations.'
+      )
     } finally {
       setLoading(false)
     }
-  }
+  }, [courseId])
 
   useEffect(() => {
     load()
-  }, [courseId])
+  }, [load])
 
   if (loading) return <Loader message="Loading recommendations..." />
 
@@ -44,20 +58,33 @@ export default function RecommendationsPage() {
         <p className="text-gray-500">Courses picked just for you.</p>
       </div>
 
+      {error && (
+        <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+          {error}
+          <button
+            type="button"
+            onClick={load}
+            className="ml-3 font-semibold underline"
+          >
+            Retry
+          </button>
+        </div>
+      )}
+
       <RecommendationSection
         title="Recommended For You"
         subtitle="Based on your interests, skills, and learning behavior"
         courses={home?.['recommended-for-you'] || []}
       />
 
-      {courseId ? (
+      {courseId && (
         <RecommendationSection
           title="Because You Watched"
           subtitle="Related to the course you are viewing"
           courses={because?.recommendations || []}
           emptyMessage="No related courses found yet."
         />
-      ) : null}
+      )}
 
       <RecommendationSection
         title="Improve Your Skills"
