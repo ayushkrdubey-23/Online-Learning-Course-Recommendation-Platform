@@ -23,7 +23,14 @@ export default function LandingPage() {
               <Link to="#how-it-works" className="text-sm font-medium text-gray-600 hover:text-indigo-600">
                 Recommendations
               </Link>
-              <Link className="btn-primary px-4 py-2 text-sm">Get started</Link>
+              
+              <Link
+                 to="/register"
+                 className="btn-primary px-4 py-2 text-sm"
+              >
+                  Get started
+              </Link>
+
             </div>
             <button className="md:hidden p-2 text-gray-600">☰</button>
           </div>
