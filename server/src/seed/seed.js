@@ -1,3 +1,4 @@
+import "../config/dns.js";
 import mongoose from 'mongoose'
 import dotenv from 'dotenv'
 import { connectDB, disconnectDB } from '../config/db.js'
@@ -85,7 +86,7 @@ const seed = async () => {
         profileCompleted: true,
       },
     },
-    { upsert: true, new: true }
+    { upsert: true, returnDocument: 'after' }
   )
 
   const demoInstructor = await User.findOneAndUpdate(
@@ -97,7 +98,7 @@ const seed = async () => {
         passwordHash: hashedInstructor,
       },
     },
-    { upsert: true, new: true }
+    { upsert: true, returnDocument: 'after' }
   )
 
   const syntheticUsers = []
@@ -118,7 +119,7 @@ const seed = async () => {
           profileCompleted: true,
         },
       },
-      { upsert: true, new: true }
+      { upsert: true, returnDocument: 'after' }
     )
     syntheticUsers.push(u)
   }
@@ -127,7 +128,7 @@ const seed = async () => {
 
   const instructorId = demoInstructor._id
 
-  for (const courseData of COURSES) {
+    for (const courseData of COURSES) {
     const base = {
       title: courseData.title,
       slug: courseData.slug,
@@ -146,7 +147,30 @@ const seed = async () => {
       totalEnrollments: 0,
     }
 
-    await Course.findOneAndUpdate({ slug: courseData.slug }, { $set: base }, { upsert: true, new: true })
+    // Preserve existing lesson IDs when reseeding.
+    const existingCourse = await Course.findOne({
+      slug: courseData.slug,
+    })
+      .select("_id modules")
+      .lean()
+
+    const update = { $set: base }
+
+    const hasLessons = Array.isArray(existingCourse?.modules) &&
+      existingCourse.modules.some(
+        (module) => Array.isArray(module.lessons) && module.lessons.length > 0
+      )
+
+    // Repair previously seeded courses that were missing modules.
+    if (!hasLessons) {
+      update.$set.modules = courseData.modules || []
+    }
+
+    await Course.findOneAndUpdate(
+      { slug: courseData.slug },
+      update,
+      { upsert: true, returnDocument: "after" }
+    )
   }
 
   const courses = await Course.find({ status: 'published' }).lean()
@@ -159,12 +183,12 @@ const seed = async () => {
     await Enrollment.findOneAndUpdate(
       { userId: demoLearner._id, courseId: webDevCourse._id },
       { $set: { status: 'enrolled' } },
-      { upsert: true, new: true }
+      { upsert: true, returnDocument: 'after' }
     )
     await Progress.findOneAndUpdate(
       { userId: demoLearner._id, courseId: webDevCourse._id },
       { $set: { completedLessonIds: [], totalWatchedSeconds: 600, progressPercentage: 0 } },
-      { upsert: true, new: true }
+      { upsert: true, returnDocument: 'after' }
     )
   }
 
@@ -172,12 +196,12 @@ const seed = async () => {
     await Enrollment.findOneAndUpdate(
       { userId: demoLearner._id, courseId: reactCourse._id },
       { $set: { status: 'completed', completedAt: new Date() } },
-      { upsert: true, new: true }
+      { upsert: true, returnDocument: 'after' }
     )
     await Progress.findOneAndUpdate(
       { userId: demoLearner._id, courseId: reactCourse._id },
       { $set: { completedLessonIds: [], totalWatchedSeconds: 1800, progressPercentage: 100 } },
-      { upsert: true, new: true }
+      { upsert: true, returnDocument: 'after' }
     )
   }
 
@@ -225,11 +249,19 @@ const seed = async () => {
     }
   }
 
-  await CourseInteraction.deleteMany({})
+  await CourseInteraction.deleteMany({ userId: { $in: allLearners.map((learner) => learner._id) } })
   if (interactionRecords.length) await CourseInteraction.insertMany(interactionRecords, { ordered: false })
 
   if (webDevCourse) {
-    const lessonId = webDevCourse.modules[0].lessons[0]._id
+    const firstLesson = webDevCourse?.modules?.[0]?.lessons?.[0]
+
+    if (!firstLesson?._id) {
+      throw new Error(
+        "Web Development course has no valid lessons. Check seedData.js."
+      )
+    }
+
+    const lessonId = firstLesson._id
     await Progress.findOneAndUpdate(
       { userId: demoLearner._id, courseId: webDevCourse._id },
       { $addToSet: { completedLessonIds: lessonId }, lastAccessedLessonId: lessonId },
