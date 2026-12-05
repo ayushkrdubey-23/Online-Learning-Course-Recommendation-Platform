@@ -1,4 +1,4 @@
-import User from '../models/User.js'
+﻿import User from '../models/User.js'
 import { asyncHandler } from '../utils/asyncHandler.js'
 import { AppError } from '../utils/AppError.js'
 import jwt from 'jsonwebtoken'
@@ -11,14 +11,18 @@ const COOKIE_OPTIONS = {
   maxAge: 7 * 24 * 60 * 60 * 1000,
 }
 
-const signToken = (id) =>
-  jwt.sign({ id, role: 'learner' }, process.env.JWT_SECRET, {
-    expiresIn: process.env.JWT_EXPIRES_IN || '7d',
-  })
+const signToken = (user) =>
+  jwt.sign(
+    { id: user._id, role: user.role },
+    process.env.JWT_SECRET,
+    { expiresIn: process.env.JWT_EXPIRES_IN || '7d' }
+  )
 
 const sendToken = (user, statusCode, res) => {
-  const token = signToken(user._id)
+  const token = signToken(user)
+
   res.cookie(process.env.COOKIE_NAME || 'olcp_token', token, COOKIE_OPTIONS)
+
   res.status(statusCode).json({
     success: true,
     token,
@@ -27,26 +31,33 @@ const sendToken = (user, statusCode, res) => {
 }
 
 export const register = asyncHandler(async (req, res) => {
-  const { name, email, password, role } = req.body
+  const { name, email, password } = req.body
 
   if (!name || !email || !password) {
     throw new AppError('Please provide name, email and password', 400)
   }
-  if (password.length < 8) {
+
+  if (typeof password !== 'string' || password.length < 8) {
     throw new AppError('Password must be at least 8 characters', 400)
   }
 
-  const existingUser = await User.findOne({ email: email.toLowerCase() })
+  const normalizedEmail = email.toLowerCase().trim()
+
+  const existingUser = await User.findOne({ email: normalizedEmail })
+
   if (existingUser) {
     throw new AppError('Email already registered', 400)
   }
 
   const passwordHash = await bcrypt.hash(password, 12)
+
+  // Public registration always creates a learner account.
+  // Instructor/admin roles must be assigned through a trusted process.
   const user = await User.create({
     name,
-    email: email.toLowerCase(),
+    email: normalizedEmail,
     passwordHash,
-    role: role || 'learner',
+    role: 'learner',
   })
 
   sendToken(user, 201, res)
@@ -59,7 +70,12 @@ export const login = asyncHandler(async (req, res) => {
     throw new AppError('Please provide email and password', 400)
   }
 
-  const user = await User.findOne({ email: email.toLowerCase() }).select('+passwordHash')
+  const normalizedEmail = email.toLowerCase().trim()
+
+  const user = await User.findOne({
+    email: normalizedEmail,
+  }).select('+passwordHash')
+
   if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
     throw new AppError('Invalid email or password', 401)
   }
@@ -74,11 +90,22 @@ export const logout = asyncHandler(async (req, res) => {
     secure: process.env.NODE_ENV === 'production',
     maxAge: 0,
   })
-  res.status(200).json({ success: true, message: 'Logged out' })
+
+  res.status(200).json({
+    success: true,
+    message: 'Logged out',
+  })
 })
 
 export const me = asyncHandler(async (req, res) => {
   const user = await User.findById(req.user.id)
-  if (!user) throw new AppError('User not found', 404)
-  res.status(200).json({ success: true, data: { user } })
+
+  if (!user) {
+    throw new AppError('User not found', 404)
+  }
+
+  res.status(200).json({
+    success: true,
+    data: { user },
+  })
 })
