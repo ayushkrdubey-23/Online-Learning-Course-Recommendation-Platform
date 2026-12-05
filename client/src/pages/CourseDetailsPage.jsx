@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+﻿import { useEffect, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { courseService } from '../services/courseService.js'
 import { enrollmentService } from '../services/courseService.js'
@@ -20,10 +20,10 @@ export default function CourseDetailsPage() {
   const fetchCourse = async () => {
     try {
       const res = await courseService.get(courseId)
-      setCourse(res.data.course)
+      setCourse(res.data?.data?.course ?? res.data?.course ?? null)
       try {
         const e = await enrollmentService.get(courseId)
-        setEnrolled(!!e.data.enrollment)
+        setEnrolled(!!(e.data?.data?.enrollment ?? e.data?.enrollment))
       } catch (err) {
         setEnrolled(false)
       }
@@ -60,7 +60,8 @@ export default function CourseDetailsPage() {
     )
   }
 
-  const totalLessons = course.modules.reduce((sum, m) => sum + m.lessons.length, 0)
+  const modules = Array.isArray(course.modules) ? course.modules : []
+  const totalLessons = modules.reduce((sum, m) => sum + (m.lessons?.length || 0), 0)
 
   return (
     <div className="space-y-6">
@@ -79,7 +80,7 @@ export default function CourseDetailsPage() {
             alt={course.title}
             className="w-full h-full object-cover"
           />
-          <div className="absolute bottom-0 left-0 p-4 w-full bg-gradient-to-t from-black/70 to-transparent">
+          <div className="absolute bottom-0 left-0 p-4 w-full bg-linear-to-t from-black/70 to-transparent">
             <span className="text-xs font-semibold uppercase tracking-wider text-indigo-100 bg-indigo-900/80 px-2 py-1 rounded">
               {course.category}
             </span>
@@ -138,7 +139,7 @@ export default function CourseDetailsPage() {
             <div className="mb-6">
               <h3 className="font-semibold text-gray-900 mb-2">Modules &amp; Lessons ({totalLessons})</h3>
               <div className="space-y-3">
-                {course.modules.map((module, mi) => (
+                {modules.map((module, mi) => (
                   <div key={mi} className="border border-gray-200 rounded-lg overflow-hidden">
                     <div className="bg-gray-50 px-4 py-2 flex justify-between items-center border-b border-gray-200">
                       <span className="font-semibold text-gray-800 text-sm">{module.title}</span>
@@ -176,7 +177,7 @@ export default function CourseDetailsPage() {
               ) : (
                 <div className="space-y-3">
                   <p className="text-sm text-gray-600">
-                    Join {totalLessons} lessons across {course.modules.length} modules.
+                    Join {totalLessons} lessons across {modules.length} modules.
                   </p>
                   <Button variant="primary" className="w-full py-3" disabled={enrollLoading} onClick={handleEnroll}>
                     {enrollLoading ? 'Enrolling...' : 'Enroll now'}
@@ -191,3 +192,5 @@ export default function CourseDetailsPage() {
     </div>
   )
 }
+
+
