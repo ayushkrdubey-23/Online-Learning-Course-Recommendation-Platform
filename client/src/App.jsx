@@ -1,6 +1,5 @@
-import { useState } from 'react'
+
 import { Routes, Route, Navigate } from 'react-router-dom'
-import { useAuth } from './hooks/useAuth.js'
 import { AuthLayout } from './components/layout/AuthLayout.jsx'
 import { AppLayout } from './components/layout/AppLayout.jsx'
 import { ProtectedRoute } from './components/common/ProtectedRoute.jsx'
@@ -24,31 +23,41 @@ export default function App() {
   return (
     <Routes>
       <Route path="/" element={<LandingPage />} />
+
       <Route element={<AuthLayout />}>
-        <Route path="login" element={<LoginPage />} />
-        <Route path="register" element={<RegisterPage />} />
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/register" element={<RegisterPage />} />
       </Route>
-      <Route element={<AppLayout />}>
-        <Route path="dashboard" element={<DashboardPage />} />
-        <Route path="courses" element={<CoursesPage />} />
-        <Route path="courses/:courseId" element={<CourseDetailsPage />} />
-        <Route path="learn/:courseId" element={<CoursePlayerPage />} />
-        <Route path="quiz/:quizId" element={<QuizPage />} />
-        <Route path="recommendations" element={<RecommendationsPage />} />
-        <Route path="my-learning" element={<MyLearningPage />} />
-        <Route path="progress" element={<ProgressPage />} />
-        <Route path="profile" element={<ProfilePage />} />
-        <Route path="onboarding" element={<OnboardingPage />} />
+
+      <Route
+        element={
+          <ProtectedRoute>
+            <AppLayout />
+          </ProtectedRoute>
+        }
+      >
+        <Route path="/dashboard" element={<DashboardPage />} />
+        <Route path="/courses" element={<CoursesPage />} />
+        <Route path="/courses/:courseId" element={<CourseDetailsPage />} />
+        <Route path="/learn/:courseId" element={<CoursePlayerPage />} />
+        <Route path="/quiz/:quizId" element={<QuizPage />} />
+        <Route path="/recommendations" element={<RecommendationsPage />} />
+        <Route path="/my-learning" element={<MyLearningPage />} />
+        <Route path="/progress" element={<ProgressPage />} />
+        <Route path="/profile" element={<ProfilePage />} />
+        <Route path="/onboarding" element={<OnboardingPage />} />
+
         <Route
-          path="instructor/courses"
+          path="/instructor/courses"
           element={
             <ProtectedRoute allowedRoles={['instructor', 'admin']}>
               <InstructorCoursesPage />
             </ProtectedRoute>
           }
         />
-        <Route path="*" element={<Navigate to="/dashboard" replace />} />
       </Route>
+
+      <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   )
 }
