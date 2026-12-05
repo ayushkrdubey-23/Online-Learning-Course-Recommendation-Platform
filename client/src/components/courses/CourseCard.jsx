@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 import { formatDuration } from '../../utils/formatters.js'
 import { Play, User as UserIcon, Star } from 'lucide-react'
 
-export const CourseCard = ({ course, onEnroll, enrolled }) => {
+export const CourseCard = ({ course, onEnroll, enrolled, enrolling = false }) => {
   const handleEnroll = (e) => {
     e.stopPropagation()
     if (onEnroll) onEnroll(course)
@@ -52,10 +52,10 @@ export const CourseCard = ({ course, onEnroll, enrolled }) => {
       <div className="px-4 pb-3">
         <button
           onClick={handleEnroll}
-          disabled={enrolled}
+          disabled={enrolled || enrolling || !onEnroll}
           className="w-full btn-primary py-2 text-sm disabled:opacity-50 disabled:cursor-not-allowed"
         >
-          {enrolled ? 'Enrolled' : 'Enroll'}
+          {enrolling ? 'Enrolling...' : enrolled ? 'Enrolled' : 'Enroll'}
         </button>
       </div>
     </article>
