@@ -66,6 +66,5 @@ courseSchema.index({ category: 1 })
 courseSchema.index({ level: 1 })
 courseSchema.index({ status: 1 })
 courseSchema.index({ instructorId: 1 })
-courseSchema.index({ slug: 1 }, { unique: true })
 
 export default mongoose.model('Course', courseSchema)
